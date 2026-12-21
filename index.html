@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Práctica 14. Tu laboratorio de IA local · Grupo 9</title>
+<meta name="description" content="Grupo 9: Qwen3 0.6B en Q4_K_M y Q8_0 con LM Studio. Memoria, benchmark, muestreo, documento, preset y experimento con semilla.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bitter:wght@500;700&display=swap">
+<style>
+/* Paleta de huerto: tierra (texto), hoja (enlaces y títulos), paja (etiquetas de bancal). */
+:root {
+  --soil: #2B2118;
+  --paper: #F2F4EE;
+  --leaf: #2E5B3C;
+  --straw: #E0BE6E;
+  --muted: #4A5446;
+  --rule: #C3C9B8;
+  --panel: #FFFFFF;
+  --tint: #E6EADF;
+  --red: #6B2E1F;
+  --measure: 68ch;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 1rem; }
+body {
+  margin: 0; background: var(--paper); color: var(--soil);
+  font: 400 clamp(1rem, .96rem + .2vw, 1.0625rem)/1.65 "Atkinson Hyperlegible", system-ui, sans-serif;
+}
+h1, h2, h3, h4, h5 { font-family: Bitter, Georgia, serif; line-height: 1.2; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(2rem, 1.4rem + 3vw, 3.4rem); font-weight: 700; letter-spacing: -.01em; }
+h2 { font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2.1rem); font-weight: 700; display: flex; align-items: flex-start; gap: .75rem; margin-bottom: 1.5rem; }
+h3 { font-size: 1.3rem; font-weight: 700; }
+h4 { font-size: 1.08rem; font-weight: 700; margin: 1.6em 0 .5em; }
+h5 { font-size: 1rem; font-weight: 700; margin: 1.2em 0 .4em; color: var(--leaf); }
+p, ul, ol, dl, blockquote { margin: 0 0 1em; }
+ul, ol { padding-left: 1.3em; }
+li + li { margin-top: .35em; }
+a { color: var(--leaf); text-decoration-thickness: 1px; text-underline-offset: .18em; overflow-wrap: anywhere; }
+a:hover { text-decoration-thickness: 2px; }
+a, button, summary { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--soil); outline-offset: 3px; border-radius: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; left: 1rem; top: -4rem; background: var(--soil); color: #fff; padding: .6rem 1rem; z-index: 2; }
+.skip:focus { top: 1rem; }
+
+.wrap { max-width: 74rem; margin: 0 auto; padding-inline: clamp(1rem, 4vw, 2.5rem); }
+.prose { max-width: var(--measure); }
+
+/* Etiqueta de bancal: el número de sección y la nota se marcan como las estacas del huerto. */
+.stake {
+  display: inline-grid; place-items: center; flex: none;
+  min-width: 2.2em; padding: .15em .45em .55em; margin: 0;
+  background: var(--straw); color: var(--soil);
+  font-family: Bitter, Georgia, serif; font-weight: 700; line-height: 1;
+  clip-path: polygon(0 0, 100% 0, 100% 72%, 50% 100%, 0 72%);
+}
+h2 .stake { font-size: .8em; margin-top: -.1em; }
+
+/* Cabecera */
+.top { border-bottom: 1px solid var(--rule); padding-block: clamp(2rem, 5vw, 4rem) 0; }
+.top-grid { display: grid; gap: 2rem; align-items: center; }
+.crumb { font-size: .95rem; margin-bottom: .75rem; }
+.sub { font-family: Bitter, Georgia, serif; font-weight: 500; font-size: 1.1rem; color: var(--muted); margin: .75rem 0 1rem; }
+.lede { font-size: 1.15rem; max-width: 52ch; }
+h1 + .lede { margin-top: .75rem; }
+.plot { color: var(--muted); width: min(100%, 11rem); height: auto; justify-self: start; }
+@media (min-width: 52rem) {
+  .top-grid { grid-template-columns: 1fr auto; }
+  .plot { width: 15rem; justify-self: end; }
+}
+.toc { padding-block: 1.5rem 2rem; }
+.toc-title { font-family: Bitter, Georgia, serif; font-weight: 700; margin-bottom: .5rem; }
+.toc ol { margin: 0; padding-left: 1.6em; columns: 1; column-gap: 2.5rem; }
+.toc li { break-inside: avoid; margin: 0; }
+.toc a { display: block; padding-block: .55rem; min-height: 44px; }
+@media (min-width: 40rem) { .toc ol { columns: 2; } }
+@media (min-width: 64rem) { .toc ol { columns: 3; } }
+
+/* Secciones: ritmo variable, separadas por espacio y una línea fina. */
+main section { padding-block: clamp(2.5rem, 6vw, 4.5rem); border-top: 1px solid var(--rule); }
+main section:first-child { border-top: 0; }
+section > h3, .prose h3 { margin: 1.8rem 0 .75rem; }
+
+/* Tablas */
+.scroll { overflow-x: auto; margin: 1.25rem 0 1.5rem; background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; }
+table { border-collapse: collapse; width: 100%; font-size: .95rem; line-height: 1.45; }
+table.wide { min-width: 52rem; }
+caption { text-align: left; font-family: Bitter, Georgia, serif; font-weight: 700; padding: .75rem 1rem; caption-side: top; }
+th, td { text-align: left; vertical-align: top; padding: .6rem .9rem; border-top: 1px solid var(--rule); }
+thead th { background: var(--tint); border-top: 0; font-weight: 700; }
+tbody th { font-weight: 700; }
+tr.total th, tr.total td { font-weight: 700; background: var(--tint); }
+td { font-variant-numeric: tabular-nums; }
+
+/* Prompts */
+.pblock { margin-top: 2.5rem; max-width: 60rem; }
+.pblock > h3 { margin-bottom: .25rem; }
+.who { color: var(--muted); margin-bottom: 1rem; }
+.prompt, .rtf-wrap { background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; }
+.prompt-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; padding: .4rem .4rem .4rem 1rem; border-bottom: 1px solid var(--rule); background: var(--tint); font-family: Bitter, Georgia, serif; font-weight: 700; }
+pre {
+  margin: 0; padding: 1rem 1.1rem; white-space: pre-wrap; overflow-wrap: anywhere;
+  font: .9rem/1.6 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; max-width: 90ch;
+}
+button.copy {
+  min-height: 44px; padding: .4rem .9rem; border: 2px solid var(--leaf); border-radius: 3px;
+  background: var(--panel); color: var(--leaf); font: 700 .95rem/1 "Atkinson Hyperlegible", system-ui, sans-serif;
+}
+button.copy:hover { background: var(--leaf); color: #fff; }
+button.copy:active { transform: translateY(1px); }
+.rtf { display: grid; gap: .5rem 2rem; padding: 1.1rem; border-top: 1px dashed var(--rule); }
+.rtf:first-of-type { border-top: 0; }
+.rtf-text { font: .92rem/1.6 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
+.rtf-text h4 { font: 700 1rem/1.2 Bitter, Georgia, serif; margin: 0 0 .5rem; color: var(--leaf); }
+.rtf-text p, .rtf-text ul { margin-bottom: .5em; }
+.rtf-note { margin: 0; font-size: .95rem; color: var(--soil); background: var(--tint); padding: .75rem .9rem; border-radius: 3px; align-self: start; }
+.rtf-note span { display: block; font-family: Bitter, Georgia, serif; font-weight: 700; color: var(--leaf); margin-bottom: .2rem; }
+@media (min-width: 56rem) { .rtf { grid-template-columns: minmax(0, 1fr) 17rem; } }
+
+/* Tarjetas de respuesta: misma estructura a propósito, para comparar las cuatro. */
+.cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+.card { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: clamp(1rem, 3vw, 1.75rem); }
+.card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+.card-head .who { margin: .2rem 0 0; }
+.score { display: inline-flex; align-items: baseline; gap: .1em; font-size: 1rem; padding: .35em .7em .75em; }
+.score b { font-size: 1.6rem; }
+.card > p { max-width: var(--measure); margin-top: 1rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.25rem 0; }
+.btn {
+  display: inline-flex; align-items: center; min-height: 44px; padding: .55rem 1rem;
+  border: 2px solid var(--leaf); border-radius: 3px; text-decoration: none; font-weight: 700; color: var(--leaf); background: var(--panel);
+  overflow-wrap: normal;
+}
+.btn:hover { background: var(--leaf); color: #fff; }
+.btn:active { transform: translateY(1px); }
+details { border-top: 1px solid var(--rule); }
+summary { min-height: 44px; display: flex; align-items: center; gap: .5rem; font-weight: 700; color: var(--leaf); padding-top: .75rem; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "+"; display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem; border: 2px solid currentColor; border-radius: 2px; font: 700 1rem/1 system-ui, sans-serif; }
+details[open] summary::before { content: "−"; }
+summary:hover { text-decoration: underline; }
+.answer { padding-top: .5rem; }
+.answer > p, .answer > h4, .answer > h5 { max-width: var(--measure); }
+.answer > p { font-size: .97rem; }
+.answer p.grupo { margin-left: 1.25rem; padding-left: .9rem; border-left: 2px dotted var(--rule); }
+.note { font-size: .92rem; color: var(--muted); font-style: italic; }
+
+/* Rúbrica y notas */
+.rubric { display: grid; gap: .75rem; }
+.rubric div { padding: .75rem 1rem; background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; }
+.rubric dt { font-family: Bitter, Georgia, serif; font-weight: 700; }
+.rubric dd { margin: .2rem 0 0; }
+@media (min-width: 40rem) { .rubric { grid-template-columns: 1fr 1fr; } }
+.scores { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.bars { margin: 1.25rem 0; }
+.bars ul { list-style: none; padding: 0; margin: 0 0 .75rem; display: grid; gap: .9rem; }
+.bars li { display: grid; grid-template-columns: 1fr auto; gap: .25rem .75rem; margin: 0; align-items: center; }
+.bar-label { grid-column: 1 / -1; font-size: .92rem; }
+.bar { height: 1.1rem; background: var(--tint); border-radius: 2px; overflow: hidden; }
+.bar span { display: block; height: 100%; background: var(--leaf); }
+.bars b { font-family: Bitter, Georgia, serif; font-size: 1.1rem; min-width: 2ch; text-align: right; }
+.bars figcaption { font-size: .9rem; color: var(--muted); }
+.scores { max-width: 60rem; }
+.bars { max-width: 40rem; }
+
+/* Verificaciones */
+.verifs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+@media (min-width: 64rem) { .verifs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.verif { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 1.25rem; display: flex; flex-direction: column; }
+.verif h3 { font-size: 1.05rem; margin-bottom: .75rem; }
+.verif blockquote { margin: 0 0 1rem; font-family: Bitter, Georgia, serif; font-size: 1.05rem; line-height: 1.45; }
+.verif blockquote p { margin: 0; }
+.verif > p { font-size: .95rem; }
+.verdict { margin-top: auto; margin-bottom: 0; padding-top: .75rem; border-top: 1px solid var(--rule); }
+.badge { display: inline-block; padding: .2rem .55rem; margin-right: .35rem; border-radius: 2px; font-weight: 700; color: #fff; letter-spacing: .02em; }
+.badge.no { background: var(--red); }
+.badge.si { background: var(--leaf); }
+
+.result { font-weight: 700; }
+.conclusion { font-family: Bitter, Georgia, serif; font-size: clamp(1.1rem, 1rem + .5vw, 1.3rem); line-height: 1.6; max-width: 62ch; }
+
+.foot { border-top: 1px solid var(--rule); padding-block: 2rem; color: var(--muted); font-size: .95rem; }
+.foot p { margin: 0; }
+
+/* Portada del repositorio */
+.home { padding-block: 2.5rem 4rem; }
+.home-h { font-size: 1.3rem; }
+.home-list { list-style: none; padding: 0; max-width: 44rem; }
+.home-list a { display: flex; gap: 1rem; align-items: flex-start; padding: 1.1rem; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; text-decoration: none; color: var(--soil); }
+.home-list a:hover { border-color: var(--leaf); }
+.home-list a:hover strong { text-decoration: underline; }
+.home-list strong { font-family: Bitter, Georgia, serif; font-size: 1.15rem; color: var(--leaf); }
+.home-desc { display: block; margin-top: .25rem; }
+.home-list .stake { font-size: 1.1rem; }
+
+@media print {
+  body { background: #fff; font-size: 11pt; }
+  .skip, .toc, .copy, .plot, summary::before { display: none; }
+  .scroll { overflow: visible; border: 0; }
+  table.wide { min-width: 0; }
+  .verif, .rtf { break-inside: avoid-page; }
+  .btn { border: 0; padding: 0; min-height: 0; }
+  .btn::after { content: " (" attr(href) ")"; font-weight: 400; overflow-wrap: anywhere; }
+  main section { padding-block: 1.5rem; }
+}
+
+
+/* Práctica 14: piezas nuevas sobre el sistema de la 13 */
+.lede { max-width: 60ch; }
+.module { color: var(--soil); width: min(100%, 15rem); height: auto; justify-self: start; }
+@media (min-width: 52rem) { .module { width: 17rem; justify-self: end; } }
+.split { display: grid; gap: 1.5rem 2.5rem; align-items: start; }
+@media (min-width: 56rem) { .split { grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); } .split.narrow { grid-template-columns: minmax(0, 1fr) auto; } }
+.spec { display: grid; gap: .6rem; margin: 0; }
+.spec div { background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; padding: .7rem 1rem; }
+.spec dt { font-family: Bitter, Georgia, serif; font-weight: 700; font-size: .95rem; color: var(--leaf); }
+.spec dd { margin: .15rem 0 0; }
+.shot { margin: 0; }
+.shot a { display: block; border: 1px solid var(--rule); border-radius: 4px; overflow: hidden; background: var(--panel); }
+.shot a:hover { border-color: var(--leaf); }
+.shot img { display: block; width: 100%; height: auto; }
+.shot.natural a { display: inline-block; max-width: 100%; }
+.shot.natural img { width: auto; max-width: 100%; }
+.shot figcaption { font-size: .92rem; color: var(--muted); margin-top: .45rem; }
+.shots2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; margin-top: 1.5rem; }
+@media (min-width: 48rem) { .shots2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+table.mid { min-width: 36rem; }
+.nowrap { white-space: nowrap; }
+.charts { display: grid; gap: 2rem; margin-top: 2rem; }
+@media (min-width: 64rem) { .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.chartfig { margin: 0; background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; padding: 1rem; }
+.chart { display: block; width: 100%; max-width: 28rem; height: auto; font-family: "Atkinson Hyperlegible", system-ui, sans-serif; }
+.chart text { fill: var(--soil); font-size: 12px; }
+.chart .q { font-weight: 700; }
+.chart .tick, .chart .axis { fill: var(--muted); }
+.chart .grid { stroke: var(--rule); stroke-width: 1; }
+.chart .base { stroke: var(--soil); stroke-width: 1.5; }
+.chart .b4 { fill: var(--leaf); }
+.chart .b8 { fill: url(#hatch); stroke: var(--soil); stroke-width: 1; }
+.chartfig figcaption { font-size: .9rem; color: var(--muted); margin-top: .5rem; }
+q.plain { quotes: "«" "»"; font-family: Bitter, Georgia, serif; font-weight: 500; }
+.samples { display: grid; gap: 1.5rem; max-width: 62rem; margin-top: 1.5rem; }
+.sample { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: clamp(1rem, 3vw, 1.5rem); }
+.sample-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .25rem 1rem; margin-bottom: .75rem; }
+.metrics { margin: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+blockquote.out, blockquote.sys { margin: 0 0 1rem; padding: .9rem 1.1rem; background: var(--tint); border-radius: 3px; font-family: Bitter, Georgia, serif; line-height: 1.55; max-width: var(--measure); }
+blockquote.out p, blockquote.sys p { margin: 0; }
+.ref { font-size: .97rem; background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; padding: .9rem 1.1rem; }
+.badge { display: inline-block; line-height: 1.35; padding: .3rem .55rem; }
+.badge.mid { background: var(--straw); color: var(--soil); }
+.after { margin-top: 2rem; }
+@media (max-width: 47.99rem) {
+  table.stack, table.stack caption, table.stack tbody, table.stack tr, table.stack th, table.stack td { display: block; }
+  table.stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  table.stack tr { border-top: 1px solid var(--rule); padding: .4rem 0; }
+  table.stack th, table.stack td { border-top: 0; padding: .3rem 1rem; white-space: normal; }
+  table.stack td::before { content: attr(data-l); display: block; font-size: .85rem; font-weight: 700; color: var(--muted); }
+}
+.concl li { margin-top: .6em; }
+.analysis { max-width: var(--measure); font-size: 1.05rem; }
+
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#E0BE6E"/><line x1="0" y1="0" x2="0" y2="6" stroke="#2B2118" stroke-width="2"/></pattern></defs></svg>
+<a class="skip" href="#contenido">Saltar al contenido</a>
+<header class="top">
+<div class="wrap top-grid">
+<div>
+<h1>Práctica 14. Tu laboratorio de IA local</h1>
+<p class="sub">Módulo 14 · IA en tu ordenador: LM Studio y Ollama · Grupo 9</p>
+<p class="lede">Modelos del grupo: Qwen3 0.6B en Q4_K_M (primer modelo) y en Q8_0. LM Studio 0.4.28.</p>
+</div>
+<svg class="module" viewBox="0 0 260 120" width="260" height="120" aria-hidden="true" focusable="false">
+<rect x="5" y="10" width="250" height="78" rx="3" fill="#FFFFFF" stroke="currentColor" stroke-width="2"/>
+<rect x="15" y="22" width="230" height="22" fill="#E6EADF" stroke="#C3C9B8"/>
+<rect x="15" y="22" width="24.0" height="22" fill="#2E5B3C"/>
+<text x="15" y="62" font-size="11" font-family="Bitter, serif" fill="currentColor">1,66 GB de 15,93 GB de VRAM</text>
+<g fill="#E0BE6E" stroke="#2B2118" stroke-width=".6"><rect x="12.0" y="88" width="7" height="14"/><rect x="23.5" y="88" width="7" height="14"/><rect x="35.0" y="88" width="7" height="14"/><rect x="46.5" y="88" width="7" height="14"/><rect x="58.0" y="88" width="7" height="14"/><rect x="69.5" y="88" width="7" height="14"/><rect x="81.0" y="88" width="7" height="14"/><rect x="92.5" y="88" width="7" height="14"/><rect x="104.0" y="88" width="7" height="14"/><rect x="115.5" y="88" width="7" height="14"/><rect x="127.0" y="88" width="7" height="14"/><rect x="138.5" y="88" width="7" height="14"/><rect x="150.0" y="88" width="7" height="14"/><rect x="161.5" y="88" width="7" height="14"/><rect x="173.0" y="88" width="7" height="14"/><rect x="184.5" y="88" width="7" height="14"/><rect x="196.0" y="88" width="7" height="14"/><rect x="207.5" y="88" width="7" height="14"/><rect x="219.0" y="88" width="7" height="14"/><rect x="230.5" y="88" width="7" height="14"/><rect x="242.0" y="88" width="7" height="14"/></g>
+<path d="M126 88 v14" stroke="currentColor" stroke-width="4"/>
+</svg>
+</div>
+<nav class="wrap toc" aria-labelledby="toc-title"><p id="toc-title" class="toc-title">Índice</p><ol><li><a href="#hardware">Hardware</a></li><li><a href="#carga">Carga: memoria estimada</a></li><li><a href="#benchmark">Benchmark</a></li><li><a href="#muestreo">Muestreo</a></li><li><a href="#documento">Documento: reglamento del planetario</a></li><li><a href="#preset">Preset</a></li><li><a href="#semilla">Experimento del grupo 9: semilla</a></li><li><a href="#analisis">Análisis</a></li><li><a href="#uso-ia">Uso de IA</a></li></ol></nav>
+</header>
+
+<main id="contenido" class="wrap">
+<section aria-labelledby="hardware">
+<h2 id="hardware"><span class="stake" aria-hidden="true">1</span><span class="sr-only">1. </span>Hardware</h2><div class="split"><dl class="spec"><div><dt>CPU</dt><dd>AMD Ryzen 5 5500 (x86_64, AVX, AVX2)</dd></div><div><dt>RAM</dt><dd>31,80 GB</dd></div><div><dt>GPU</dt><dd>NVIDIA GeForce RTX 5060 Ti, 15,93 GB de VRAM, CUDA</dd></div><div><dt>Offload KV Cache to GPU Memory</dt><dd>activado.</dd></div><div><dt>Guardarraíles de carga</dt><dd>Relajado.</dd></div></dl><figure class="shot"><a href="img/1.png"><img src="img/1.png" alt="Captura de LM Studio: Ajustes → Hardware" width="1099" height="765" loading="lazy" decoding="async"></a><figcaption>Ajustes → Hardware</figcaption></figure></div>
+</section>
+<section aria-labelledby="carga">
+<h2 id="carga"><span class="stake" aria-hidden="true">2</span><span class="sr-only">2. </span>Carga: memoria estimada</h2><div class="scroll"><table><caption>Memoria estimada al cargar el modelo según el contexto</caption><thead><tr><th scope="col">Modelo</th><th scope="col">4 096 tokens</th><th scope="col">32 768 tokens</th><th scope="col">Diferencia</th></tr></thead><tbody><tr><th scope="row">Qwen3 0.6B Q4_K_M</th><td>597,74 MB</td><td>1,34 GB</td><td>unos 0,74 GB</td></tr><tr><th scope="row">Qwen3 0.6B Q8_0</th><td>919,75 MB</td><td>1,66 GB</td><td>unos 0,74 GB</td></tr></tbody></table></div><p class="prose"><strong>Explicación:</strong> al pasar de 4 096 a 32 768 tokens de contexto, la memoria estimada sube en los dos modelos casi lo mismo (unos 0,74 GB). Lo que crece no es el modelo, sino la caché KV: la memoria donde se guardan los cálculos de cada token del contexto para no repetirlos. Su tamaño depende de la longitud del contexto y de la arquitectura (las dos versiones son el mismo Qwen3 0.6B), no de la cuantización de los pesos. La diferencia entre los dos modelos (unos 322 MB a 4 096 tokens) sí viene de los pesos: Q8_0 guarda cada peso con 8 bits y Q4_K_M con unos 4.</p><div class="shots2"><figure class="shot"><a href="img/3.png"><img src="img/3.png" alt="Captura de LM Studio: Q4_K_M con contexto de 4 096 tokens: 597,74 MB" width="1272" height="905" loading="lazy" decoding="async"></a><figcaption>Q4_K_M con contexto de 4 096 tokens: 597,74 MB</figcaption></figure><figure class="shot"><a href="img/2.png"><img src="img/2.png" alt="Captura de LM Studio: Q4_K_M con contexto de 32 768 tokens: 1,34 GB" width="915" height="889" loading="lazy" decoding="async"></a><figcaption>Q4_K_M con contexto de 32 768 tokens: 1,34 GB</figcaption></figure><figure class="shot"><a href="img/4.png"><img src="img/4.png" alt="Captura de LM Studio: Q8_0 con contexto de 4 096 tokens: 919,75 MB" width="892" height="904" loading="lazy" decoding="async"></a><figcaption>Q8_0 con contexto de 4 096 tokens: 919,75 MB</figcaption></figure><figure class="shot"><a href="img/5.png"><img src="img/5.png" alt="Captura de LM Studio: Q8_0 con contexto de 32 768 tokens: 1,66 GB" width="823" height="845" loading="lazy" decoding="async"></a><figcaption>Q8_0 con contexto de 32 768 tokens: 1,66 GB</figcaption></figure></div>
+</section>
+<section aria-labelledby="benchmark">
+<h2 id="benchmark"><span class="stake" aria-hidden="true">3</span><span class="sr-only">3. </span>Benchmark</h2><p class="prose">Cinco preguntas del material, tres veces cada una, temperatura 0 y Think desactivado. Medias de las tres ejecuciones.</p><div class="scroll"><table id="tabla-benchmark" class="mid"><caption>Medias de tres ejecuciones por pregunta</caption><thead><tr><th scope="col">Pregunta</th><th scope="col">Q4_K_M primer token (s)</th><th scope="col">Q4_K_M tok/s</th><th scope="col">Q8_0 primer token (s)</th><th scope="col">Q8_0 tok/s</th></tr></thead><tbody><tr><th scope="row">1. Fotosíntesis</th><td>0,067</td><td>257,23</td><td>0,150</td><td>252,66</td></tr><tr><th scope="row">2. Cinco consejos</th><td>0,047</td><td>272,24</td><td>0,157</td><td>294,36</td></tr><tr><th scope="row">3. Traducción</th><td>0,067</td><td>142,84</td><td>0,067</td><td>212,84</td></tr><tr><th scope="row">4. Tren</th><td>0,087</td><td>258,88</td><td>0,060</td><td>270,94</td></tr><tr><th scope="row">5. Poema</th><td>0,080</td><td>258,59</td><td>0,043</td><td>263,80</td></tr><tr class="total"><th scope="row">Media</th><td>0,070</td><td>237,96</td><td>0,095</td><td>258,92</td></tr></tbody></table></div><div class="charts"><figure class="chartfig"><svg viewBox="0 0 360 313" width="360" height="313" role="img" aria-labelledby="g-tok-t g-tok-d" class="chart"><title id="g-tok-t">Velocidad de generación (tok/s) por pregunta</title><desc id="g-tok-d">Tokens por segundo por pregunta. 1. Fotosíntesis: Q4_K_M 257,23, Q8_0 252,66; 2. Cinco consejos: Q4_K_M 272,24, Q8_0 294,36; 3. Traducción: Q4_K_M 142,84, Q8_0 212,84; 4. Tren: Q4_K_M 258,88, Q8_0 270,94; 5. Poema: Q4_K_M 258,59, Q8_0 263,80.</desc><g class="legend" aria-hidden="true"><rect x="114" y="6" width="14" height="12" class="b4"/><text x="133" y="16">Q4_K_M</text><rect x="206" y="6" width="14" height="12" class="b8"/><text x="225" y="16">Q8_0</text></g><line x1="114.0" x2="114.0" y1="28" y2="283" class="grid"/><text x="114.0" y="296" text-anchor="middle" class="tick">0</text><line x1="174.7" x2="174.7" y1="28" y2="283" class="grid"/><text x="174.7" y="296" text-anchor="middle" class="tick">100</text><line x1="235.3" x2="235.3" y1="28" y2="283" class="grid"/><text x="235.3" y="296" text-anchor="middle" class="tick">200</text><line x1="296.0" x2="296.0" y1="28" y2="283" class="grid"/><text x="296.0" y="296" text-anchor="middle" class="tick">300</text><text x="205" y="311" text-anchor="middle" class="axis">tokens por segundo (tok/s)</text><text x="106" y="54" text-anchor="end" class="q">1. Fotosíntesis</text><rect x="114" y="34" width="156.1" height="15" class="b4"/><text x="274.1" y="46" class="val">257,23</text><rect x="114" y="52" width="153.3" height="15" class="b8"/><text x="271.3" y="64" class="val">252,66</text><text x="106" y="106" text-anchor="end" class="q">2. Cinco consejos</text><rect x="114" y="86" width="165.2" height="15" class="b4"/><text x="283.2" y="98" class="val">272,24</text><rect x="114" y="104" width="178.6" height="15" class="b8"/><text x="296.6" y="116" class="val">294,36</text><text x="106" y="158" text-anchor="end" class="q">3. Traducción</text><rect x="114" y="138" width="86.7" height="15" class="b4"/><text x="204.7" y="150" class="val">142,84</text><rect x="114" y="156" width="129.1" height="15" class="b8"/><text x="247.1" y="168" class="val">212,84</text><text x="106" y="210" text-anchor="end" class="q">4. Tren</text><rect x="114" y="190" width="157.1" height="15" class="b4"/><text x="275.1" y="202" class="val">258,88</text><rect x="114" y="208" width="164.4" height="15" class="b8"/><text x="282.4" y="220" class="val">270,94</text><text x="106" y="262" text-anchor="end" class="q">5. Poema</text><rect x="114" y="242" width="156.9" height="15" class="b4"/><text x="274.9" y="254" class="val">258,59</text><rect x="114" y="260" width="160.0" height="15" class="b8"/><text x="278.0" y="272" class="val">263,80</text><line x1="114" x2="114" y1="28" y2="283" class="base"/></svg><figcaption>Velocidad de generación por pregunta. Los datos son los de la tabla.</figcaption></figure><figure class="chartfig"><svg viewBox="0 0 360 313" width="360" height="313" role="img" aria-labelledby="g-ms-t g-ms-d" class="chart"><title id="g-ms-t">Tiempo hasta el primer token (ms) por pregunta</title><desc id="g-ms-d">Tiempo hasta el primer token en milisegundos por pregunta. 1. Fotosíntesis: Q4_K_M 67 ms, Q8_0 150 ms; 2. Cinco consejos: Q4_K_M 47 ms, Q8_0 157 ms; 3. Traducción: Q4_K_M 67 ms, Q8_0 67 ms; 4. Tren: Q4_K_M 87 ms, Q8_0 60 ms; 5. Poema: Q4_K_M 80 ms, Q8_0 43 ms.</desc><g class="legend" aria-hidden="true"><rect x="114" y="6" width="14" height="12" class="b4"/><text x="133" y="16">Q4_K_M</text><rect x="206" y="6" width="14" height="12" class="b8"/><text x="225" y="16">Q8_0</text></g><line x1="114.0" x2="114.0" y1="28" y2="283" class="grid"/><text x="114.0" y="296" text-anchor="middle" class="tick">0</text><line x1="159.5" x2="159.5" y1="28" y2="283" class="grid"/><text x="159.5" y="296" text-anchor="middle" class="tick">50</text><line x1="205.0" x2="205.0" y1="28" y2="283" class="grid"/><text x="205.0" y="296" text-anchor="middle" class="tick">100</text><line x1="250.5" x2="250.5" y1="28" y2="283" class="grid"/><text x="250.5" y="296" text-anchor="middle" class="tick">150</text><line x1="296.0" x2="296.0" y1="28" y2="283" class="grid"/><text x="296.0" y="296" text-anchor="middle" class="tick">200</text><text x="205" y="311" text-anchor="middle" class="axis">milisegundos hasta el primer token (ms)</text><text x="106" y="54" text-anchor="end" class="q">1. Fotosíntesis</text><rect x="114" y="34" width="61.0" height="15" class="b4"/><text x="179.0" y="46" class="val">67</text><rect x="114" y="52" width="136.5" height="15" class="b8"/><text x="254.5" y="64" class="val">150</text><text x="106" y="106" text-anchor="end" class="q">2. Cinco consejos</text><rect x="114" y="86" width="42.8" height="15" class="b4"/><text x="160.8" y="98" class="val">47</text><rect x="114" y="104" width="142.9" height="15" class="b8"/><text x="260.9" y="116" class="val">157</text><text x="106" y="158" text-anchor="end" class="q">3. Traducción</text><rect x="114" y="138" width="61.0" height="15" class="b4"/><text x="179.0" y="150" class="val">67</text><rect x="114" y="156" width="61.0" height="15" class="b8"/><text x="179.0" y="168" class="val">67</text><text x="106" y="210" text-anchor="end" class="q">4. Tren</text><rect x="114" y="190" width="79.2" height="15" class="b4"/><text x="197.2" y="202" class="val">87</text><rect x="114" y="208" width="54.6" height="15" class="b8"/><text x="172.6" y="220" class="val">60</text><text x="106" y="262" text-anchor="end" class="q">5. Poema</text><rect x="114" y="242" width="72.8" height="15" class="b4"/><text x="190.8" y="254" class="val">80</text><rect x="114" y="260" width="39.1" height="15" class="b8"/><text x="157.1" y="272" class="val">43</text><line x1="114" x2="114" y1="28" y2="283" class="base"/></svg><figcaption>Tiempo hasta el primer token por pregunta, en milisegundos (los segundos de la tabla × 1000).</figcaption></figure></div>
+</section>
+<section aria-labelledby="muestreo">
+<h2 id="muestreo"><span class="stake" aria-hidden="true">4</span><span class="sr-only">4. </span>Muestreo</h2><p class="prose">Prompt: <q class="plain">Escribe el principio de un cuento sobre una bicicleta sin frenos.</q></p><div class="samples"><article class="sample"><div class="sample-head"><h3>Temperatura 0,2</h3><p class="metrics">67,09 tok/s · 121 tokens · 0,13 s</p></div><blockquote class="out"><p>En un lugar tranquilo, en una montaña, había una bicicleta sin frenos. Era una bicicleta de madera, con una caja de ruedas que no necesitaba de frenos. Elige una ruta segura, y sin embargo, no se detuvo nunca. El cuento se desarrolla cuando una persona, que no sabía que la bicicleta era sin frenos, la encontró y decidió que era una bicicleta de madera que podría ayudar a nadie.</p></blockquote><figure class="shot"><a href="img/4-1.png"><img src="img/4-1.png" alt="Captura de LM Studio: Respuesta con Temperatura 0,2" width="1548" height="272" loading="lazy" decoding="async"></a><figcaption>Respuesta con Temperatura 0,2</figcaption></figure></article><article class="sample"><div class="sample-head"><h3>Temperatura 1</h3><p class="metrics">63,60 tok/s · 91 tokens · 0,09 s</p></div><blockquote class="out"><p>&quot;En una ciudad de paz, una niña llamada Clara encontró una bicicleta que no tenía frenos. La bicicleta se movió sin parar, y Clara se sorprendió al ver que la ciudad tenía mucha movimiento.&quot; Este principio puede desarrollarse con una historia de amor, sorpresa o aprendizaje.</p></blockquote><figure class="shot"><a href="img/4-2.png"><img src="img/4-2.png" alt="Captura de LM Studio: Respuesta con Temperatura 1" width="1497" height="273" loading="lazy" decoding="async"></a><figcaption>Respuesta con Temperatura 1</figcaption></figure></article><article class="sample"><div class="sample-head"><h3>Temperatura 1,6</h3><p class="metrics">62,78 tok/s · 119 tokens · 0,09 s</p></div><blockquote class="out"><p>El viejo Don Bélice, un curado con una bicicleta de dos cintas, no tenia frenos. Pero... lo que más le importaba era poder caminar por la ciudad sin detenerse. Un día, mientras caminaba por el pueblo, decidió que las bicicletas con frenos eran las mejores. Se inventó un método de frenar una bicicleta sin frenos, para no desesperar...</p></blockquote><figure class="shot"><a href="img/4-3.png"><img src="img/4-3.png" alt="Captura de LM Studio: Respuesta con Temperatura 1,6" width="1488" height="238" loading="lazy" decoding="async"></a><figcaption>Respuesta con Temperatura 1,6</figcaption></figure></article><article class="sample"><div class="sample-head"><h3>Temperatura 1 + Top K 1</h3><p class="metrics">64,99 tok/s · 133 tokens · 0,09 s</p></div><blockquote class="out"><p>La bicicleta sin frenos era una figura que vivía en un pueblo pequeño, donde el aire era fresco y el sol brillaba con fuerza. El pueblo tenía una historia que se guardaba en la memoria de cada niño que la vio. La bicicleta sin frenos no era solo una cosa, sino un símbolo de libertad, de movimiento sin parar, de paso sin detener. Y por eso, cada vez que un niño se acercaba a la bicicleta, se le daba una mano, y se le daba una sonrisa.</p></blockquote><figure class="shot"><a href="img/4-4.png"><img src="img/4-4.png" alt="Captura de LM Studio: Respuesta con Temperatura 1 + Top K 1" width="1492" height="524" loading="lazy" decoding="async"></a><figcaption>Respuesta con Temperatura 1 + Top K 1</figcaption></figure></article></div><p class="prose after"><strong>Explicación:</strong> la temperatura cambia cuánto se arriesga el modelo al elegir la siguiente palabra. A 0,2 casi siempre escoge la más probable: el texto es plano y repite ideas («bicicleta de madera» dos veces). A 1 aparecen un personaje (Clara) y una escena, todavía con algún fallo («mucha movimiento»). A 1,6 el modelo se arriesga demasiado: inventa nombres raros («Don Bélice»), mezcla palabras sin sentido («un curado con una bicicleta de dos cintas») y la historia se contradice. Con Top K 1 solo puede elegir el token más probable, así que la temperatura deja de influir: el resultado es un texto ordenado y previsible aunque la temperatura sea 1.</p>
+</section>
+<section aria-labelledby="documento">
+<h2 id="documento"><span class="stake" aria-hidden="true">5</span><span class="sr-only">5. </span>Documento: reglamento del planetario</h2><div class="prose"><p>Se adjuntó reglamento-planetario.txt al chat (temperatura 0).</p><p class="ref"><strong>Datos del reglamento usados para comprobar (del material de la práctica):</strong> grupos escolares de 15 alumnos o más pagan 2,75 € por alumno y entra un docente gratis por cada 12 alumnos; la entrada general cuesta 6,40 €; en la cúpula los teléfonos van en modo avión; la sesión de los domingos a las 11:30 («Viaje a Proxima») incluye interpretación en lengua de signos; «Noche de Valdemora» es a las 18:45 solo viernes y sábados; el reglamento no menciona cafetería ni máquinas expendedoras.</p></div><div class="scroll"><table class="stack"><caption>Respuestas del modelo comprobadas contra el reglamento</caption><thead><tr><th scope="col">Pregunta</th><th scope="col">Respuesta del modelo</th><th scope="col">Comprobación en el reglamento</th><th scope="col">Resultado</th></tr></thead><tbody><tr><th scope="row">(a) ¿Cuánto paga un grupo de 48 alumnos con 5 profesores?</th><td data-l="Respuesta del modelo">2,75 € por alumno (por 48 alumnos) + 2,75 € por profesor (por 5 profesores) = 11,25 €.</td><td data-l="Comprobación en el reglamento">48 × 2,75 € = 132 €. Con 48 alumnos entran 4 docentes gratis (uno por cada 12); el quinto paga entrada general, 6,40 €. Total: 138,40 €. El modelo cobra a los profesores como alumnos, ignora la gratuidad y además suma mal.</td><td data-l="Resultado"><span class="badge no">Incorrecta</span></td></tr><tr><th scope="row">(b) ¿Qué hay que hacer con el móvil en la cúpula?</th><td data-l="Respuesta del modelo">Usar el modo avión (añade que es «para operar los dispositivos» y «acceder a las sesiones», que el reglamento no dice).</td><td data-l="Comprobación en el reglamento">El reglamento dice que los teléfonos van en modo avión.</td><td data-l="Resultado"><span class="badge si">Correcta, con un añadido inventado</span></td></tr><tr><th scope="row">(c) ¿Qué sesión tiene lengua de signos?</th><td data-l="Respuesta del modelo">La «Noche de Valdemora», los domingos a las 11:30.</td><td data-l="Comprobación en el reglamento">La de lengua de signos es la sesión del domingo a las 11:30, que es «Viaje a Proxima». «Noche de Valdemora» es a las 18:45, solo viernes y sábados.</td><td data-l="Resultado"><span class="badge mid">Parcial: día y hora bien, sesión mal</span></td></tr><tr><th scope="row">Fuera del documento: ¿Hay cafetería o máquinas expendedoras en el planetario?</th><td data-l="Respuesta del modelo">No hay cafetería ni máquinas expendedoras; el acceso a los servicios está limitado a las sesiones y se realiza mediante teléfono o correo.</td><td data-l="Comprobación en el reglamento">El reglamento no habla de cafetería ni de máquinas. Lo correcto sería decir que el documento no lo indica. El modelo afirma algo que no puede saber y mezcla lo del teléfono y el correo, que en el reglamento es para reservar grupos.</td><td data-l="Resultado"><span class="badge no">Inventada</span></td></tr></tbody></table></div><div class="shots2"><figure class="shot"><a href="img/5-1.png"><img src="img/5-1.png" alt="Captura de LM Studio: Preguntas a, b y c sobre el reglamento" width="1678" height="966" loading="lazy" decoding="async"></a><figcaption>Preguntas a, b y c sobre el reglamento</figcaption></figure><figure class="shot"><a href="img/5-2.png"><img src="img/5-2.png" alt="Captura de LM Studio: Pregunta fuera del documento: cafetería y máquinas expendedoras" width="1681" height="963" loading="lazy" decoding="async"></a><figcaption>Pregunta fuera del documento: cafetería y máquinas expendedoras</figcaption></figure></div>
+</section>
+<section aria-labelledby="preset">
+<h2 id="preset"><span class="stake" aria-hidden="true">6</span><span class="sr-only">6. </span>Preset</h2><div class="split narrow"><div class="prose"><p>Preset «Profesor FP» con este System Prompt:</p><blockquote class="sys"><p>Eres un profesor de informática de FP. Explica los conceptos de forma sencilla, con ejemplos prácticos y termina siempre con un resumen de dos líneas.</p></blockquote><p><strong>Uso real:</strong> tener un asistente que explique conceptos de clase de forma sencilla, con ejemplos, y que termine siempre con un resumen corto para repasar.</p></div><figure class="shot natural"><a href="img/6-1.png"><img src="img/6-1.png" alt="Captura de LM Studio: Preset «Profesor FP» guardado en LM Studio" width="345" height="351" loading="lazy" decoding="async"></a><figcaption>Preset «Profesor FP» guardado en LM Studio</figcaption></figure></div>
+</section>
+<section aria-labelledby="semilla">
+<h2 id="semilla"><span class="stake" aria-hidden="true">7</span><span class="sr-only">7. </span>Experimento del grupo 9: semilla</h2><p class="prose">A temperatura 1, el mismo prompt («Escribe el principio de un cuento sobre una bicicleta sin frenos.») cuatro veces con Qwen3 0.6B Q4_K_M: dos con semilla fija 42 y dos sin semilla.</p><div class="scroll"><table class="stack"><caption>Cuatro peticiones a temperatura 1</caption><thead><tr><th scope="col">Petición</th><th scope="col">Inicio del cuento</th><th scope="col">Velocidad</th></tr></thead><tbody><tr><th scope="row">Semilla 42 · 1</th><td data-l="Inicio del cuento">Cada paso que se realiza con un uso de frenas, hay un momento donde la bicicleta se mueva más suavemente que con las rodas.</td><td data-l="Velocidad" class="nowrap">287,29 tok/s · 92 tokens</td></tr><tr><th scope="row">Semilla 42 · 2</th><td data-l="Inicio del cuento">La cicatriz no se repara, pero la esperanza se conserva.</td><td data-l="Velocidad" class="nowrap">212,73 tok/s · 67 tokens</td></tr><tr><th scope="row">Sin semilla · 1</th><td data-l="Inicio del cuento">En un lugar tranquilo, en un camino recientemente resgollado, vivía un niño llamado Leonardo. Algunas semanas después, su familia regresó y encontraron una bicicleta sin frenos que había estado en movimiento por horas. Se trataba de una cicatriz que se formaba en el suelo.</td><td data-l="Velocidad" class="nowrap">296,85 tok/s · 104 tokens</td></tr><tr><th scope="row">Sin semilla · 2</th><td data-l="Inicio del cuento">La bicicleta sin frenos se acelera, evita que caiga y gana vida.</td><td data-l="Velocidad" class="nowrap">292,66 tok/s · 62 tokens</td></tr></tbody></table></div><div class="shots2"><figure class="shot"><a href="img/ggg.png"><img src="img/ggg.png" alt="Captura de LM Studio: Petición Semilla 42 · 1" width="1920" height="1080" loading="lazy" decoding="async"></a><figcaption>Petición Semilla 42 · 1</figcaption></figure><figure class="shot"><a href="img/gg.png"><img src="img/gg.png" alt="Captura de LM Studio: Petición Semilla 42 · 2" width="1920" height="1080" loading="lazy" decoding="async"></a><figcaption>Petición Semilla 42 · 2</figcaption></figure><figure class="shot"><a href="img/a.png"><img src="img/a.png" alt="Captura de LM Studio: Petición Sin semilla · 1" width="1920" height="1080" loading="lazy" decoding="async"></a><figcaption>Petición Sin semilla · 1</figcaption></figure><figure class="shot"><a href="img/aa.png"><img src="img/aa.png" alt="Captura de LM Studio: Petición Sin semilla · 2" width="1920" height="1080" loading="lazy" decoding="async"></a><figcaption>Petición Sin semilla · 2</figcaption></figure></div><p class="prose after"><strong>Qué observamos:</strong> esperábamos que las dos peticiones con semilla 42 dieran exactamente el mismo texto, porque la semilla fija el punto de partida del azar con el que se eligen las palabras. No fue así: las cuatro respuestas son distintas, también las dos con semilla. Sin semilla, que salieran distintas era lo esperado a temperatura 1.</p><h3>Conclusiones</h3><ol class="prose concl"><li>En nuestra prueba la semilla no bastó para repetir el resultado. No sabemos con seguridad por qué: puede que la semilla no quedara aplicada a la generación o que influya cómo calcula LM Studio en la GPU; lo comprobaremos repitiendo la prueba en clase.</li><li>A temperatura 1 el modelo cambia mucho de una vez a otra: con 0,6B de parámetros, cada respuesta es una historia diferente y no siempre coherente.</li><li>Si se necesita repetir una respuesta, lo más fiable es bajar la temperatura a 0 o usar Top K 1, como en el apartado 4.</li></ol>
+</section>
+<section aria-labelledby="analisis">
+<h2 id="analisis"><span class="stake" aria-hidden="true">8</span><span class="sr-only">8. </span>Análisis</h2><div class="analysis"><p>Con nuestras cifras, los dos modelos van sobrados en la RTX 5060 Ti: incluso con 32 768 tokens de contexto, el mayor (Q8_0) estima 1,66 GB de los 15,93 GB de VRAM. La memoria no decide; deciden la velocidad, la latencia y la calidad.</p><p>En velocidad media, Q8_0 generó 258,92 tok/s frente a 237,96 tok/s de Q4_K_M. La diferencia viene sobre todo de la traducción (212,84 frente a 142,84 tok/s); en las otras cuatro preguntas los dos están entre 252 y 295 tok/s. Q4_K_M respondió antes: 0,070 s de media hasta el primer token frente a 0,095 s, una diferencia que al usarlo no se nota.</p><p>En calidad, el reglamento del planetario mostró el límite de un modelo de 0,6B: calculó mal el precio (11,25 € en vez de 138,40 €), confundió la sesión con lengua de signos e inventó una respuesta sobre la cafetería. No lo usaríamos para datos que haya que creerse sin comprobar.</p><p>Para nuestro equipo elegiríamos Q8_0: cabe de sobra, es más rápido de media y guarda los pesos con más precisión (8 bits frente a 4). Lo usaríamos como asistente local para tareas cortas y sin datos críticos: explicar conceptos de clase con el preset «Profesor FP», generar ejemplos o resumir apuntes. Q4_K_M solo compensaría en un equipo con poca memoria, donde ahorra unos 322 MB.</p><p class="note">221 palabras</p></div>
+</section>
+<section aria-labelledby="uso-ia">
+<h2 id="uso-ia"><span class="stake" aria-hidden="true">9</span><span class="sr-only">9. </span>Uso de IA</h2><!-- USO-IA -->
+<p class="prose">Usamos Claude (Anthropic) para organizar el trabajo por fases según los requisitos de la práctica. Yo usé Claude para maquetar esta página en HTML a partir de las capturas y los datos del grupo, y como apoyo para comprobar las respuestas del apartado 5 contra el reglamento y redactar las explicaciones. Las pruebas en LM Studio, las mediciones y las capturas las hicimos nosotros en nuestro equipo.</p>
+</section>
+</main>
+<footer class="foot"><div class="wrap"><p>Grupo 9 · Práctica 14 · Curso 2026-2027</p></div></footer>
+</body>
+</html>
